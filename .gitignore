@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+*.egg-info/
+
+# IDE
+.vscode/
+.idea/
+.github/
+
+# Scraped data — may contain personal data, never commit
+scraped_data/*
+!scraped_data/.gitkeep
+
+# Misc
+.DS_Store
+*.log
