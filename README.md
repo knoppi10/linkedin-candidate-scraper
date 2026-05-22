@@ -1,133 +1,120 @@
 # LinkedIn Candidate Scraper
 
-Data-driven candidate sourcing via **Google X-Ray search** (`site:linkedin.com/in ...`).
-No LinkedIn login required. Extracts name, headline, company, location, and profile snippet directly from Google search results, then filters candidates automatically into a shortlist.
+Candidate sourcing via **Google X-Ray search** (`site:linkedin.com/in ...`) — no LinkedIn login required. Extracts name, headline, company, location, and profile snippet from Google's result pages, then classifies candidates per role into a colour-coded Excel shortlist.
 
-## What it does
+Built around a per-role pipeline: each role lives in its own `run_<role>.py` file with its own queries, filter rules, and signal weighting.
 
-1. Searches Google for LinkedIn profiles matching your criteria (role, background, language, region)
-2. Extracts structured candidate data from each result page (name, headline, company, location, extra text)
-3. Saves all candidates to a timestamped CSV
-4. Classifies candidates as **GOOD_FIT**, **MAYBE**, or **EXCLUDE** based on configurable keyword rules
-5. Exports a colour-coded Excel shortlist (green = Berlin, blue = Hamburg, yellow = East Germany)
+## How it works
 
-**Result from this project:** ~900 profiles scraped → 52 candidates shortlisted for an Operations Manager role (startup, technical procurement background, German-speaking).
+1. **Scrape** — runs a list of Google X-Ray queries via Selenium, paginates each query, and parses every result block.
+2. **Save** — full raw scrape goes to a timestamped CSV under `scraped_data/<role>/`.
+3. **Filter** — every profile is classified `GOOD_FIT` / `MAYBE` / `EXCLUDE` against role-specific rules (hard-exclude headlines, must-have role keywords, region, language, etc.).
+4. **Export** — colour-coded Excel with `GOOD_FIT` and `MAYBE` sheets, sorted by signal strength.
 
 ## Project structure
 
 ```
 .
-├── main_linkedin.py          # Round 1: broad national search
-├── run_round2.py             # Round 2: regional deep-dive (all-in-one: scrape + filter + export)
-├── filter_candidates.py      # Standalone filter for Round 1 CSV output
+├── run_account_executive.py        # AE pipeline (Berlin, B2B SaaS, German required)
+├── run_senior_ml_engineer.py       # Senior ML Engineer pipeline
+├── run_senior_product_manager.py   # Senior Product Manager pipeline
+├── main_linkedin.py                # legacy: round-1 broad national scrape
+├── run_round2.py                   # legacy: round-2 regional deep-dive
+├── filter_candidates.py            # legacy: standalone filter for round-1 CSV
 ├── src/
-│   ├── scrape_google.py              # Selenium + Chrome automation for Google search
-│   ├── extract_candidate_information.py  # BeautifulSoup parser for LinkedIn profile data
-│   └── save_candidates.py            # Saves candidates to timestamped CSV
-├── scraped_data/             # Output folder (gitignored — contains personal data)
+│   ├── scrape_google.py                  # Selenium + Chrome driver, pagination, CAPTCHA pause
+│   ├── extract_candidate_information.py  # BeautifulSoup parser for Google result blocks
+│   └── save_candidates.py                # writes timestamped CSV
+├── scraped_data/                   # output (gitignored — may contain personal data)
 ├── requirements.txt
-├── lessons_learned.md        # What we learned building this
+├── lessons_learned.md
 └── README.md
 ```
 
 ## Requirements
 
 - Python 3.10+
-- Google Chrome installed
-- ChromeDriver matching your Chrome version — install via Homebrew:
-  ```bash
-  brew install --cask chromedriver
-  ```
-  Verify versions match: `chromedriver --version` and `Google Chrome --version`
+- Google Chrome
+- ChromeDriver matching your Chrome version (`brew install --cask chromedriver`)
 
-## Installation
+Check the versions match: `chromedriver --version` and `Google Chrome --version`.
+
+## Setup
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## Configuration
-
-Before running, set your Chrome binary path in `src/scrape_google.py`:
-
-```python
-chrome_options.binary_location = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-```
-
-And your ChromeDriver path:
-
-```python
-driver = webdriver.Chrome(service=Service("/opt/homebrew/bin/chromedriver"), ...)
-```
-
-## Running
-
-### Round 1 — broad national search
-
-Edit the search queries in `main_linkedin.py`, then run:
+Chrome and ChromeDriver are auto-detected. On macOS the scraper looks for Chrome in `/Applications/` and resolves `chromedriver` via `PATH` (Homebrew's default location works). To override, set environment variables:
 
 ```bash
-python main_linkedin.py
+export CHROME_BINARY="/path/to/Google Chrome"
+export CHROMEDRIVER_PATH="/path/to/chromedriver"
 ```
 
-This scrapes up to 1,200 profiles (12 queries × 10 pages × 10 results).
-Output: `scraped_data/candidates_YYYYMMDD-HHMMSS.csv`
+## Running a role pipeline
 
-Then filter:
+Each `run_<role>.py` is self-contained — it scrapes, dedupes against prior raw CSVs in its `scraped_data/<role>/` folder, filters, and writes the Excel.
 
 ```bash
-python filter_candidates.py
+python run_account_executive.py
+python run_senior_ml_engineer.py
+python run_senior_product_manager.py
 ```
 
-Output: `scraped_data/candidates_filtered.xlsx` (2 sheets: GOOD_FIT, MAYBE)
+Outputs:
+- Raw scrape: `scraped_data/<role>/candidates_<tag>_<timestamp>.csv`
+- Filtered shortlist: `scraped_data/<role>/candidates_<tag>_filtered.xlsx`
 
-### Round 2 — regional deep-dive (recommended)
+To skip already-contacted candidates, drop their LinkedIn URLs into `scraped_data/candidates_contacted.csv` (column header: `linkedin_url`). The pipelines read it automatically.
 
-Edit queries and region list in `run_round2.py`, then run:
+## Adding a new role
 
-```bash
-python run_round2.py
-```
+Copy one of the existing `run_<role>.py` files and edit:
 
-This does everything in one step: scrape → dedup against Round 1 → filter → export Excel.
-Output: `scraped_data/candidates_r2_filtered.xlsx`
+1. `ROLE_TAG` and `ROLE_DIR` at the top (filename prefix + subfolder under `scraped_data/`).
+2. `SEARCH_QUERIES` — the Google X-Ray queries. Format:
+   ```
+   site:linkedin.com/in LinkedIn "<role>" "<background>" {region_or} {language_or}
+   ```
+3. The keyword lists in the "FILTER HELPERS" section:
+   - `HARD_EXCLUDE_HEADLINE` — titles that disqualify (too senior, founders, students, wrong role).
+   - Role-specific must-have keywords (`AE_HEADLINE_KW`, etc.).
+   - Region keywords, language keywords, signal keywords (universities, target companies, etc.).
+4. `classify()` — adjust the decision tree if needed.
+5. `SIGNAL_COLORS` and `row_color()` — Excel colour coding.
 
-## Customising the search queries
+## Google query tips
 
-Queries follow the Google X-Ray format:
+- `site:linkedin.com/in` restricts to public profile pages.
+- `"LinkedIn"` forces Google to surface profile-style results (vs. articles, posts).
+- Quoted phrases must appear verbatim; unquoted words are interpreted loosely.
+- `OR` groups inside parentheses act as alternatives: `("Berlin" OR "München")`.
+- More terms → fewer but more precise results. 10 queries × 10 pages × 10 results ≈ 1,000 raw profiles per run.
 
-```
-site:linkedin.com/in LinkedIn "<role>" "<background>" (<region>) (<language>)
-```
+To force a German-language signal into the snippet (rather than guessing later), include language terms in the query itself:
 
-Example:
 ```python
-'site:linkedin.com/in LinkedIn "Einkauf" "Maschinenbau" ("Berlin" OR "Hamburg") ("Deutsch" OR "German C1")'
+german_lang = '("Muttersprache" OR "fließend" OR "verhandlungssicher" OR "Deutsch")'
 ```
 
-- Add your target role, technical background, and language as quoted phrases
-- Use `OR` groups for synonyms and regions
-- More terms = fewer but more precise results
+Google then only returns pages where one of those terms appears and highlights it in the snippet.
 
 ## CAPTCHA handling
 
-Google will occasionally show a CAPTCHA. The script detects this automatically, pauses, and asks you to solve it manually in the open browser window — then press Enter to continue.
+Google occasionally shows a CAPTCHA. The scraper detects this, pauses, and asks you to solve it manually in the open browser — then press Enter to continue.
 
-## Filtering logic
+## Checkpointing
 
-Candidates are classified based on their LinkedIn **headline** (current job title):
+`scrape_google.py` checkpoints progress per role tag, so if a run crashes (CAPTCHA, network, manual interrupt) you can re-run and it resumes where it stopped. Checkpoints are cleared automatically on successful completion.
 
-| Classification | Criteria |
-|---|---|
-| **GOOD_FIT** | Procurement title (Einkäufer, Buyer, Strategischer Einkauf…) + technical background signal, no senior/junior exclusion flags |
-| **MAYBE** | One signal only, or senior-leaning title (Manager, Senior…) |
-| **EXCLUDE** | Leiter/Head of/Director, Intern/Student/Azubi, Consultant/Freelance, no procurement signal |
+## Privacy
 
-Edit `HARD_EXCLUDE_HEADLINE`, `PROCUREMENT_KW`, and `TECHNICAL_KW` in `filter_candidates.py` to adjust.
+`scraped_data/` is gitignored. CSVs and Excel files contain personal data (names, profile URLs, current employers) — never commit them.
 
 ## Notes
 
-- The scraper uses random delays (4–10 s per page) and disables WebDriver detection signals to reduce blocking
-- All output CSVs and Excel files are gitignored — they may contain personal data
-- Google's HTML structure changes occasionally; if extraction stops working, check CSS selectors in `src/extract_candidate_information.py`
-- See `lessons_learned.md` for detailed notes on what worked and what didn't
+- The scraper uses random delays (4–10 s per page) and removes obvious WebDriver fingerprints to reduce blocking.
+- Google's HTML structure changes occasionally; if extraction stops working, check the selectors in [src/extract_candidate_information.py](src/extract_candidate_information.py).
+- The legacy round-1 / round-2 scripts (`main_linkedin.py`, `run_round2.py`, `filter_candidates.py`) predate the per-role architecture and stay for reference. `filter_candidates.py` auto-discovers the most recent `candidates_*.csv` under `scraped_data/` (or accepts a path as CLI argument). For new work, copy a `run_<role>.py` instead.
+- See [lessons_learned.md](lessons_learned.md) for build notes.

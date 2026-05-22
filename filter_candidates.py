@@ -11,11 +11,41 @@ Classification logic:
 
 import csv
 import re
+import sys
+from pathlib import Path
 
-INPUT_CSV  = "/Users/paulkonopka/Documents/Code/LinkedIn-Scraper/scraped_data/candidates_20260325-114859.csv"
-OUTPUT_GOOD  = "/Users/paulkonopka/Documents/Code/LinkedIn-Scraper/scraped_data/candidates_filtered_good.csv"
-OUTPUT_MAYBE = "/Users/paulkonopka/Documents/Code/LinkedIn-Scraper/scraped_data/candidates_filtered_maybe.csv"
-OUTPUT_EXCEL = "/Users/paulkonopka/Documents/Code/LinkedIn-Scraper/scraped_data/candidates_filtered.xlsx"
+# Input/output resolution:
+#   - If a path is passed as CLI argument, use it.
+#   - Otherwise, pick the most recently modified `candidates_*.csv` under ./scraped_data/.
+#   - Outputs are written next to the input CSV so a fresh checkout works out of the box.
+SCRAPED_DIR = Path(__file__).parent / "scraped_data"
+
+
+def _resolve_input_csv() -> Path:
+    if len(sys.argv) > 1:
+        p = Path(sys.argv[1]).expanduser().resolve()
+        if not p.is_file():
+            sys.exit(f"Input CSV not found: {p}")
+        return p
+    candidates = sorted(
+        SCRAPED_DIR.glob("candidates_*.csv"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    if not candidates:
+        sys.exit(
+            f"No candidates_*.csv found under {SCRAPED_DIR}.\n"
+            f"Run a scrape first (e.g. `python main_linkedin.py`) or pass a CSV path:\n"
+            f"  python filter_candidates.py path/to/candidates_YYYYMMDD.csv"
+        )
+    return candidates[0]
+
+
+INPUT_CSV    = _resolve_input_csv()
+OUTPUT_DIR   = INPUT_CSV.parent
+OUTPUT_GOOD  = OUTPUT_DIR / "candidates_filtered_good.csv"
+OUTPUT_MAYBE = OUTPUT_DIR / "candidates_filtered_maybe.csv"
+OUTPUT_EXCEL = OUTPUT_DIR / "candidates_filtered.xlsx"
 
 # ─── HELPERS ──────────────────────────────────────────────────────────────────
 

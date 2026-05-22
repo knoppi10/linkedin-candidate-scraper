@@ -3,27 +3,24 @@ import src.save_candidates as save
 
 
 if __name__ == "__main__":
-    lang = '("Deutsch" OR "German C1" OR "German C2")'
+    location = '("Berlin, Deutschland" OR "Berlin, Berlin, Deutschland" OR "Berlin, Germany" OR "Berlin Area, Germany" OR "Greater Berlin Area")'
 
     search_queries = [
-        # Einkauf + Maschinenbau
-        f'site:linkedin.com/in LinkedIn "Einkauf" "Maschinenbau" {lang}',
-        f'site:linkedin.com/in LinkedIn "Einkauf" "Schwerpunkt Maschinenbau" {lang}',
-        # Beschaffung + Maschinenbau
-        f'site:linkedin.com/in LinkedIn "Beschaffung" "Maschinenbau" {lang}',
-        f'site:linkedin.com/in LinkedIn "Strategische Beschaffung" "Maschinenbau" {lang}',
-        # Procurement + Engineering
-        f'site:linkedin.com/in LinkedIn "Procurement" "Maschinenbau" {lang}',
-        f'site:linkedin.com/in LinkedIn "Procurement" "Industrial Engineering" {lang}',
-        # Einkauf + Wirtschaftsingenieurswesen
-        f'site:linkedin.com/in LinkedIn "Einkauf" "Wirtschaftsingenieurswesen" {lang}',
-        f'site:linkedin.com/in LinkedIn "Beschaffung" "Wirtschaftsingenieurswesen" {lang}',
-        # Einkauf + Elektrotechnik
-        f'site:linkedin.com/in LinkedIn "Einkauf" "Elektrotechnik" {lang}',
-        f'site:linkedin.com/in LinkedIn "Beschaffung" "Elektrotechnik" {lang}',
-        # Einkauf + Physik
-        f'site:linkedin.com/in LinkedIn "Einkauf" "Physik" {lang}',
-        f'site:linkedin.com/in LinkedIn "Beschaffung" "Physik" {lang}',
+        # 1) B2B SaaS Enterprise Product Management
+        f'site:linkedin.com/in LinkedIn "Product Manager" "B2B SaaS" "Enterprise" {location}',
+        f'site:linkedin.com/in LinkedIn "Product Manager" "B2B SaaS" "Enterprise Software" "Deutsch" {location}',
+        # 2) Agentic Workflows / AI Products
+        f'site:linkedin.com/in LinkedIn "Product Manager" ("Agentic" OR "AI Agents" OR "LLM") "AI" {location}',
+        f'site:linkedin.com/in LinkedIn "Product Manager" ("AI-Produkte" OR "KI-Produkte" OR "Agentic Workflows") {location}',
+        # 3) Founding Product Manager / Startup Ecosystem Berlin
+        f'site:linkedin.com/in LinkedIn "Founding Product Manager" ("Startup" OR "Early Stage") {location}',
+        f'site:linkedin.com/in LinkedIn ("Founding Product Manager" OR "Erster Product Manager") "Startup" {location}',
+        # 4) Agile / Tech Product Management
+        f'site:linkedin.com/in LinkedIn "Product Manager" "Agile" ("Tech" OR "Software") {location}',
+        f'site:linkedin.com/in LinkedIn "Product Manager" "Agile" ("Tech-Produkt" OR "Softwareprodukt") "Deutsch" {location}',
+        # 5) 2-3 Years Product Management Experience
+        f'site:linkedin.com/in LinkedIn "Product Manager" ("2 years" OR "3 years") "SaaS" {location}',
+        f'site:linkedin.com/in LinkedIn "Product Manager" ("2 Jahre" OR "3 Jahre") "Produktmanagement" {location}',
     ]
 
     # Scrape up to 10 Google result pages per query (= up to 100 results per query)

@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 *.pyo
 .venv/
+venv/
 *.egg-info/
 
 # IDE
@@ -11,9 +12,13 @@ __pycache__/
 .github/
 
 # Scraped data — may contain personal data, never commit
-scraped_data/*
+scraped_data/**
 !scraped_data/.gitkeep
+
+# Checkpoints
+.checkpoint_*.json
 
 # Misc
 .DS_Store
 *.log
+debug_page.html
